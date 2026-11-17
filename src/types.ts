@@ -128,6 +128,8 @@ export interface Absence {
 export interface EntryDraft {
   /** Trucking V1: enheder, som tiden fordeles på (tom = ingen). */
   fordelteEnheder: FordeltEnhed[];
+  /** Lederens rettelse: flyt registreringen til denne dato (YYYY-MM-DD). Udeladt = samme dag. */
+  workDate?: string;
   startTime: string;
   endTime: string;
   categoryId: string;

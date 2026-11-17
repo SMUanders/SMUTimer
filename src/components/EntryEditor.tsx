@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { EntryDraft, TimeEntry } from "../types";
 import { CATEGORIES, REDO_REASONS, getRedoReason } from "../data/categories";
 import { validateEntry } from "../lib/validation";
@@ -10,6 +10,7 @@ import EnhedPicker from "./EnhedPicker";
 import SagPicker from "./SagPicker";
 import EnhedsVaelger from "./EnhedsVaelger";
 import { erFordelingsAktivitet, fordelingTekst } from "../lib/fordeling";
+import { formatDanishDate } from "../lib/dates";
 
 interface Props {
   mode: "new" | "edit";
@@ -33,6 +34,11 @@ interface Props {
    * frokost-opdeling.
    */
   medarbejder?: boolean;
+  /**
+   * Lederens rettelse: vis "Dato", så registreringen kan flyttes til en anden dag. `hentDag` giver
+   * medarbejderens registreringer den valgte dag (til overlap-tjek). Udeladt = datoen kan ikke ændres.
+   */
+  datoFlyt?: { hentDag: (dato: string) => Promise<TimeEntry[]> };
 }
 
 const emptyDraft = (): EntryDraft => ({
@@ -66,19 +72,45 @@ export default function EntryEditor({
   onSave,
   onClose,
   medarbejder = false,
+  datoFlyt,
 }: Props) {
   const [draft, setDraft] = useState<EntryDraft>(initial);
   const [touched, setTouched] = useState(false);
   const [setAsCurrent, setSetAsCurrent] = useState(false);
+  // Flyt til anden dato (kun lederens rettelse): måldagens registreringer bruges til overlap-tjekket.
+  const [dato, setDato] = useState(workDate);
+  const flyttes = !!datoFlyt && dato !== workDate;
+  const [maalDag, setMaalDag] = useState<TimeEntry[] | null>(null);
+  const [maalFejl, setMaalFejl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!datoFlyt || dato === workDate) {
+      setMaalDag(null);
+      setMaalFejl(null);
+      return;
+    }
+    let aktiv = true;
+    setMaalDag(null);
+    setMaalFejl(null);
+    datoFlyt
+      .hentDag(dato)
+      .then((rows) => aktiv && setMaalDag(rows))
+      .catch(() => aktiv && setMaalFejl("Kunne ikke hente registreringerne den dag. Prøv igen."));
+    return () => {
+      aktiv = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dato, workDate]);
+  const sammenlign = flyttes ? maalDag ?? [] : existing;
+  const gyldigDato = /^\d{4}-\d{2}-\d{2}$/.test(dato);
 
-  const v = validateEntry(draft.startTime, draft.endTime, draft.categoryId, existing);
-  const canSave = v.errors.length === 0;
+  const v = validateEntry(draft.startTime, draft.endTime, draft.categoryId, sammenlign);
+  const canSave = v.errors.length === 0 && gyldigDato && (!flyttes || (maalDag !== null && !maalFejl));
   const trucking = erFordelingsAktivitet(draft.subcategoryId);
   const varighed =
     isValidTime(draft.startTime) && isValidTime(draft.endTime) ? toMinutes(draft.endTime) - toMinutes(draft.startTime) : 0;
 
   // Rammer registreringen den FORESLÅEDE frokost? (håndteres automatisk ved gem)
-  const lunch = getLunchWindow(workDate);
+  const lunch = getLunchWindow(gyldigDato ? dato : workDate);
   // B-01 (Manus Test B): et tømt/ufærdigt tidsfelt må ikke vælte siden — kun gyldige tider
   // sammenlignes; validateEntry viser selv fejlteksten.
   const hitsLunch =
@@ -97,7 +129,7 @@ export default function EntryEditor({
   function handleSave() {
     setTouched(true);
     if (!canSave) return;
-    onSave(draft, setAsCurrent);
+    onSave(flyttes ? { ...draft, workDate: dato } : draft, setAsCurrent);
   }
 
   return (
@@ -122,6 +154,26 @@ export default function EntryEditor({
               {v.warnings.map((w) => (
                 <div key={w}>{w}</div>
               ))}
+            </div>
+          )}
+
+          {datoFlyt && (
+            <div className="field">
+              <label>Dato</label>
+              <input
+                className="smu-input"
+                type="date"
+                value={dato}
+                max="2099-12-31"
+                onChange={(e) => setDato(e.target.value)}
+              />
+              {flyttes && gyldigDato && (
+                <div className="sag-hint">
+                  Flyttes fra {formatDanishDate(workDate)} til <strong>{formatDanishDate(dato)}</strong> — sag, enheder og note følger med.
+                  {maalDag === null && !maalFejl && " Henter dagen…"}
+                </div>
+              )}
+              {maalFejl && <div className="msg error">{maalFejl}</div>}
             </div>
           )}
 

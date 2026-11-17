@@ -215,10 +215,17 @@ export default function LeaderDay() {
       return;
     }
 
-    const others = editing ? entries.filter((e) => e.id !== editing.id) : entries;
+    // Flyt til anden dato (lederens rettelse): frokost og overlap vurderes på måldagen.
+    const maal = draft.workDate ?? date;
+    const others =
+      maal !== date
+        ? await store().getEntriesForDate(employeeId, maal)
+        : editing
+        ? entries.filter((e) => e.id !== editing.id)
+        : entries;
     const lunch = isBreakCategory(draft.categoryId)
       ? null
-      : proposeLunchSplit(date, draft.startTime, draft.endTime, others);
+      : proposeLunchSplit(maal, draft.startTime, draft.endTime, others);
 
     if (lunch) {
       setPending({ draft, lunch, editingId });
@@ -240,7 +247,8 @@ export default function LeaderDay() {
 
   async function commitInner(draft: EntryDraft, lunch: LunchWindow | null, editingId: string | null) {
     if (!employeeId) return;
-    const built = buildEntries(draft, date, { employeeId, lunch, newId, now: nowIso });
+    const maal = draft.workDate ?? date;
+    const built = buildEntries(draft, maal, { employeeId, lunch, newId, now: nowIso });
     if (editingId) {
       // Rettelse = ATOMISK erstatning i databasen: originalen (inkl. evt. frokost-split-
       // gruppe) markeres slettet OG erstatningen indsættes i én transaktion — eller intet.
@@ -259,6 +267,13 @@ export default function LeaderDay() {
       }
       clearTaskStart(employeeId);
       setClearCurrentOnSave(false);
+    }
+    if (maal !== date) {
+      // Flyttet: vis måldagen, så resultatet kan ses med det samme.
+      setEditor(null);
+      setPending(null);
+      setDate(maal);
+      return;
     }
     await finish();
   }
@@ -562,6 +577,12 @@ export default function LeaderDay() {
           error={saveError}
           existing={editingExisting}
           allowSetAsCurrent={false}
+          datoFlyt={
+            // Kun ved rettelse, og ikke for en frokost-opdelt registrering (den rettes del for del).
+            editor.mode === "edit" && employeeId && !entries.find((e) => e.id === editor.editingId)?.splitGroupId
+              ? { hentDag: (d) => store().getEntriesForDate(employeeId, d) }
+              : undefined
+          }
           onDelete={editor.mode === "edit" ? deleteEditing : undefined}
           onSave={(draft) => requestSave(draft, editor.editingId)}
           onClose={() => {

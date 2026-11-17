@@ -86,6 +86,10 @@ ligne SMU":
   rettes via eksisterende owner-scope-RLS med versionskontrol (`updated_at`); validering i `absenceError`.
 - Lederrettelse = atomisk erstatning via `tid_erstat_registrering` (SECURITY INVOKER, hub-migration
   `20261022180000`): originalen blødt slettet + erstatning indsat i én transaktion — eller intet.
+  **Flyt til anden dato (v2.7.0, 17. nov. 2026):** lederens editor har feltet "Dato" ved rettelse (ikke for en frokost-opdelt
+  registrering). Overlap og frokost vurderes på måldagen (`EntryEditor`-prop `datoFlyt.hentDag`; `EntryDraft.workDate`); gemmes som
+  samme atomiske erstatning, så sag, enheder og note følger med. Visningen skifter til måldagen. Ingen migration — funktionen
+  begrænser ikke datoen. Medarbejderen kan ikke flytte egne registreringer (`tid_ret_egen_registrering` bevarer datoen).
 - Valgt dato bevares i adressen (`?dato=`) i Min dag og leder-visningen.
 - **Trucking V1 (v2.4.0, TR-108 — LIVE 10. nov. 2026, valideret i brug 12. nov. 2026):** Trucking (`montage-internt__trucking`) kan fordeles på flere
   enheder: `fordelte_enheder jsonb` på `tid_time_entries`/`tid_current_tasks` (`[{enhed_id, sag_id, sag_smu_nummer, visning}]`,
