@@ -634,6 +634,10 @@ body {
 .ds-actions .smu-btn-secondary { display: inline-flex; align-items: center; gap: 6px; padding: 11px 16px; }
 .ds-primary { font-size: 15px; }
 .ds-secondary { margin-top: 10px; }
+/* Foto af tegning til sagsmappen (sag-billeder -> NAS) */
+.ds-sagbillede { margin-top: 12px; }
+.ds-sagbillede .smu-btn-secondary { display: inline-flex; align-items: center; gap: 6px; padding: 11px 16px; }
+.ds-sagbillede-msg { margin: 8px 0 0; }
 
 /* Hjælp på anden opgave — violet accent (adskilt fra arbejde/pause) */
 .day-screen.is-help { border-color: var(--color-violet-deep); }

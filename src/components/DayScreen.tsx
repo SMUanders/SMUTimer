@@ -23,6 +23,7 @@ import type { RedoContext } from "../lib/redoContext";
 import { ABSENCE_TYPES, absenceTypeName } from "../data/absences";
 import { activeAbsence, lastAbsenceEndHHMM } from "../lib/absence";
 import { getPersonName } from "../lib/people";
+import SagBilledeKnap from "./SagBilledeKnap";
 import {
   hhmmToIsoToday,
   buildEntry,
@@ -1754,6 +1755,7 @@ export default function DayScreen({ employeeId, entries, onChanged, opdateret = 
               <RotateCcw size={16} /> Stop hjælp og genoptag min opgave
             </button>
           </div>
+          {task.sagId && <SagBilledeKnap sagId={task.sagId} smuNummer={task.sagSmuNummer} />}
           <div className="ds-secondary">
             <button className="smu-btn-ghost" onClick={openEditWork} disabled={busy}>
               <Pencil size={14} /> Ret aktiv hjælp
@@ -1798,6 +1800,7 @@ export default function DayScreen({ employeeId, entries, onChanged, opdateret = 
               <CheckCircle2 size={16} /> Afslut omgøring
             </button>
           </div>
+          {task.sagId && <SagBilledeKnap sagId={task.sagId} smuNummer={task.sagSmuNummer} />}
           <div className="ds-secondary">
             <button className="smu-btn-ghost" onClick={openEditWork} disabled={busy}>
               <Pencil size={14} /> Ret aktiv omgøring
@@ -1844,6 +1847,7 @@ export default function DayScreen({ employeeId, entries, onChanged, opdateret = 
               <RotateCcw size={15} /> Start omgøring
             </button>
           </div>
+          {task.sagId && <SagBilledeKnap sagId={task.sagId} smuNummer={task.sagSmuNummer} />}
           {(() => {
             const skift = [...vist.fastgjorte, ...vist.forslag].filter(
               (h) => h.categoryId !== task.categoryId || h.subcategoryId !== task.subcategoryId
