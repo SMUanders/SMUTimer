@@ -121,6 +121,15 @@ ligne SMU":
   SMU-nummeret op fra registreringernes `sag_smu_nummer`. `searchSager`, `getSagEnheder` og `getEnhederPaaPladsen` melder fejl (Error) i
   stedet for `[]`; SagPicker, EnhedPicker og EnhedsVaelger viser "Kunne ikke …" (med "Prøv igen"). Enhedsvælgeren viser internt nr. og
   trailer-nr., når beskrivelsen mangler (`enhedValgTekst`); snapshottet `enhed_visning` er uændret (`enhedVisning`). Kun frontend.
+- **Foto af tegning til sagsmappen (v2.8.0, hubbens TR-124 — LIVE 7. dec. 2026, første brug bekræftet af Anders samme dag):**
+  på en sag-koblet aktiv opgave (I gang nu / hjælp / omgøring) tager montøren et foto (fx tegning med håndskrevne mål), og det
+  lander i roden af sagens NAS-mappe som `<SMU-nr>_<login_alias>_<NN>.<ext>` — uden OS-adgang. OS-ejet skrive-kontrakt
+  (hub-migration `20261207120000`): `tid_sag_billede_start` (kræver `tid/medarbejder`; alle ikke-slettede sager, også lukkede;
+  server danner navn og nummer) → upload til bucket `sag-billeder` (storage-policy: kun egen ventende sti) →
+  `tid_sag_billede_afslut` (→ `afventer`); den eksisterende Synology Folder Agent gemmer (overskriver aldrig: `navn (2).jpg`).
+  `sag_billed_uploads.kilde` = `tid`. Montøren kan kun læse egne Tid-rækker (status), aldrig filer eller sletning. Kode:
+  `src/lib/sagBillede.ts` + `src/components/SagBilledeKnap.tsx` (status afventer/gemt/fejl, poll 15 s; hængende upload
+  > 10 min = fejl). At *se* billederne i Tid er bevidst ikke med (løses evt. separat).
 - Forventet arbejdsdag 7,5 t (weekend 0).
 - Storage bag interface: `src/lib/storage/` (localAdapter dev-fallback +
   supabaseAdapter). Én delt klient `src/lib/supabaseClient.ts`.
