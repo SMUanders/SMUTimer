@@ -638,6 +638,8 @@ body {
 .ds-sagbillede { margin-top: 12px; }
 .ds-sagbillede .smu-btn-secondary { display: inline-flex; align-items: center; gap: 6px; padding: 11px 16px; }
 .ds-sagbillede-msg { margin: 8px 0 0; }
+.ds-sagbillede-liste { list-style: none; padding: 0; margin: 0; }
+.msg.ok { background: var(--color-teal-soft); color: var(--color-teal-deep); }
 
 /* Hjælp på anden opgave — violet accent (adskilt fra arbejde/pause) */
 .day-screen.is-help { border-color: var(--color-violet-deep); }

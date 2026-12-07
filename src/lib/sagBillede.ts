@@ -34,6 +34,81 @@ function contentType(ext: BilledExt): string {
   return ext === "jpg" ? "image/jpeg" : `image/${ext}`;
 }
 
+export type SagBilledStatus = "uploader" | "afventer" | "gemt" | "fejl";
+
+export interface SagBilledUpload {
+  id: string;
+  filnavn: string;
+  endeligtFilnavn: string | null;
+  status: SagBilledStatus;
+  fejl: string | null;
+  createdAt: string;
+}
+
+/** Afsendelse, der er gået i stå (appen lukket under upload), regnes som ikke sendt. */
+export const UPLOAD_GIVET_OP_MS = 10 * 60 * 1000;
+
+export type StatusVisning = { tekst: string; tone: "info" | "ok" | "error" };
+
+/** Montørens statustekst for én afsendelse. */
+export function statusVisning(u: SagBilledUpload, nu: number = Date.now()): StatusVisning {
+  switch (u.status) {
+    case "gemt":
+      return { tekst: `Gemt i sagsmappen: ${u.endeligtFilnavn ?? u.filnavn}`, tone: "ok" };
+    case "fejl":
+      return { tekst: `Fejl: ${u.filnavn} blev ikke gemt${u.fejl ? ` (${u.fejl})` : ""}`, tone: "error" };
+    case "afventer":
+      return { tekst: `Afventer overførsel til sagsmappen: ${u.filnavn}`, tone: "info" };
+    case "uploader":
+      return nu - Date.parse(u.createdAt) > UPLOAD_GIVET_OP_MS
+        ? { tekst: `Fejl: ${u.filnavn} blev ikke sendt færdig. Tag billedet igen.`, tone: "error" }
+        : { tekst: `Sender ${u.filnavn} …`, tone: "info" };
+  }
+}
+
+/** Afventer stadig serveren eller NAS-agenten? */
+export function erIgang(u: SagBilledUpload, nu: number = Date.now()): boolean {
+  if (u.status === "afventer") return true;
+  return u.status === "uploader" && nu - Date.parse(u.createdAt) <= UPLOAD_GIVET_OP_MS;
+}
+
+/** Montørens egne afsendelser til sagen det seneste døgn (RLS viser kun egne Tid-rækker). */
+export async function hentEgneSagBilleder(sagId: string): Promise<SagBilledUpload[]> {
+  const client = getSupabaseClient();
+  if (!client) return [];
+  // RLS giver montøren kun egne Tid-rækker, men en bruger med OS-adgang ser alle — filtrér eksplicit.
+  const uid = (await client.auth.getSession()).data.session?.user.id;
+  if (!uid) return [];
+  const siden = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await client
+    .from("sag_billed_uploads")
+    .select("id, filnavn, endeligt_filnavn, status, fejl, created_at")
+    .eq("sag_id", sagId)
+    .eq("kilde", "tid")
+    .eq("created_by", uid)
+    .gte("created_at", siden)
+    .order("created_at", { ascending: false })
+    .limit(10);
+  if (error) throw new Error("Kunne ikke hente status for billederne");
+  return (
+    (data ?? []) as {
+      id: string;
+      filnavn: string;
+      endeligt_filnavn: string | null;
+      status: SagBilledStatus;
+      fejl: string | null;
+      created_at: string;
+    }[]
+  ).map((r) => ({
+    id: r.id,
+    filnavn: r.filnavn,
+    endeligtFilnavn: r.endeligt_filnavn,
+    status: r.status,
+    fejl: r.fejl,
+    createdAt: r.created_at,
+  }));
+}
+
 /** Kan funktionen bruges i dette miljø (Supabase konfigureret)? */
 export function kanSendeSagBillede(): boolean {
   return getSupabaseClient() !== null;

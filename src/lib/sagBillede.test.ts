@@ -7,7 +7,7 @@ let klient: unknown = { rpc, storage: { from } };
 
 vi.mock("./supabaseClient", () => ({ getSupabaseClient: () => klient }));
 
-import { billedExt, sendSagBillede, kanSendeSagBillede } from "./sagBillede";
+import { billedExt, sendSagBillede, kanSendeSagBillede, statusVisning, erIgang, hentEgneSagBilleder } from "./sagBillede";
 
 function fil(navn: string, type: string, bytes = 10): File {
   return new File([new Uint8Array(bytes)], navn, { type });
@@ -84,5 +84,56 @@ describe("sendSagBillede", () => {
   it("er slået fra uden Supabase", () => {
     klient = null;
     expect(kanSendeSagBillede()).toBe(false);
+  });
+});
+
+describe("status til montøren", () => {
+  const nu = Date.parse("2026-12-07T12:00:00Z");
+  const base = { id: "1", filnavn: "SMU-0423_andreas_01.jpg", endeligtFilnavn: null, fejl: null, createdAt: "2026-12-07T11:58:00Z" };
+
+  it("viser afventer, gemt (med endeligt navn) og fejl", () => {
+    expect(statusVisning({ ...base, status: "afventer" }, nu)).toEqual({
+      tekst: "Afventer overførsel til sagsmappen: SMU-0423_andreas_01.jpg",
+      tone: "info",
+    });
+    expect(statusVisning({ ...base, status: "gemt", endeligtFilnavn: "SMU-0423_andreas_01 (2).jpg" }, nu).tekst).toBe(
+      "Gemt i sagsmappen: SMU-0423_andreas_01 (2).jpg"
+    );
+    const f = statusVisning({ ...base, status: "fejl", fejl: "netværk" }, nu);
+    expect(f.tone).toBe("error");
+    expect(f.tekst).toContain("netværk");
+  });
+
+  it("en hængende upload efter 10 min er en fejl og afventes ikke længere", () => {
+    const gammel = { ...base, status: "uploader" as const, createdAt: "2026-12-07T11:40:00Z" };
+    expect(statusVisning(gammel, nu).tone).toBe("error");
+    expect(erIgang(gammel, nu)).toBe(false);
+    expect(erIgang({ ...base, status: "uploader" }, nu)).toBe(true);
+    expect(erIgang({ ...base, status: "afventer" }, nu)).toBe(true);
+    expect(erIgang({ ...base, status: "gemt" }, nu)).toBe(false);
+  });
+
+  it("henter kun egne Tid-rækker for sagen", async () => {
+    const kæde: Record<string, unknown> = {};
+    const eq = vi.fn(() => kæde);
+    Object.assign(kæde, {
+      select: vi.fn(() => kæde),
+      eq,
+      gte: vi.fn(() => kæde),
+      order: vi.fn(() => kæde),
+      limit: vi.fn(async () => ({
+        data: [{ id: "r1", filnavn: "a.jpg", endeligt_filnavn: "a.jpg", status: "gemt", fejl: null, created_at: "x" }],
+        error: null,
+      })),
+    });
+    klient = {
+      from: vi.fn(() => kæde),
+      auth: { getSession: async () => ({ data: { session: { user: { id: "u1" } } } }) },
+    };
+    const r = await hentEgneSagBilleder("s1");
+    expect(eq).toHaveBeenCalledWith("sag_id", "s1");
+    expect(eq).toHaveBeenCalledWith("kilde", "tid");
+    expect(eq).toHaveBeenCalledWith("created_by", "u1");
+    expect(r[0]).toMatchObject({ id: "r1", status: "gemt", endeligtFilnavn: "a.jpg" });
   });
 });
